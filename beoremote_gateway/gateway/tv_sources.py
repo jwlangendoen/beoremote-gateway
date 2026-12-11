@@ -65,7 +65,7 @@ def automation_id(tv, entry_id):
 
 def automation(tv, entry, webhook):
     kind, target = entry["action_kind"], entry["action_target"]
-    guard = "{{ trigger is defined and (trigger.platform != 'webhook' or (trigger.json is defined and trigger.json.get('source') == '" + entry["id"] + "' and trigger.json.get('tv') == '" + tv + "' and 0 <= (now().timestamp() - (trigger.json.get('created_at', 0) | float(0))) < 5)) }}"
+    guard = "{{ trigger is defined and (trigger.platform != 'webhook' or (trigger.json is defined and trigger.json.get('source') == '" + entry["id"] + "' and trigger.json.get('tv') == '" + tv + "' and -1 < (now().timestamp() - (trigger.json.get('created_at', 0) | float(0))) < 5)) }}"
     actions = [] if kind in {"custom", "none"} else [{"action": SERVICES[kind], "target": {"entity_id": target}}]
     launch = []
     if entry.get("launch_entity"):
