@@ -154,6 +154,7 @@ class ValidationTests(unittest.TestCase):
         def run(data):
             return template.render(trigger={"platform": "webhook", "json": data}, now=lambda: type("Now", (), {"timestamp": lambda _: 100})()) == "True"
         self.assertTrue(run(valid))
+        self.assertTrue(run({**valid, "created_at": 100.367}))
         for changes in ({"created_at": 94}, {"created_at": 101}, {"tv": "other"}, {"source": "BGW_abcdefabcdef"}):
             self.assertFalse(run({**valid, **changes}))
         self.assertEqual(config["mode"], "single")

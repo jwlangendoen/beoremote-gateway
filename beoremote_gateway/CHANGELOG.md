@@ -1,3 +1,7 @@
+# 0.6.0-dev17
+
+- Accept source selections when the TV clock is less than one second ahead of Home Assistant.
+
 # 0.6.0-dev16
 
 - Recover source registrations after a silent native catalog rebuild, without opening a source, sending HA actions or moving the active input.
