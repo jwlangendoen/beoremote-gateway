@@ -1,3 +1,7 @@
+# 0.6.0-dev18
+
+- Preserve the recovery point after an unconfirmed source addition. Restore the previous setup before retrying to avoid duplicate Home Assistant automations.
+
 # 0.6.0-dev17
 
 - Accept source selections when the TV clock is less than one second ahead of Home Assistant.

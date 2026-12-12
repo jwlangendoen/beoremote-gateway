@@ -515,6 +515,20 @@ class EditorTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.ha.configs)
         self.assertFalse(any(method == "test" for method, _ in self.adb.calls))
 
+    async def test_retry_after_unconfirmed_add_preserves_only_recovery_point(self):
+        self.adb.failure = "before"
+        with self.assertRaisesRegex(ValueError, "not confirmed"):
+            await self.save(action_kind="script", action_target="script.movie")
+        original = self.editor.path(TV, True).read_bytes()
+        keys = set(self.ha.configs)
+        with self.assertRaisesRegex(ValueError, "Restore previous setup"):
+            await self.save(action_kind="script", action_target="script.movie")
+        self.assertEqual(self.editor.path(TV, True).read_bytes(), original)
+        self.assertEqual(set(self.ha.configs), keys)
+        await self.editor.restore(self.adb, "192.0.2.10", TV, "")
+        await self.save(action_kind="script", action_target="script.movie")
+        self.assertEqual(len(self.ha.configs), 1)
+
     async def test_lost_reply_after_commit_is_reconciled_without_deleting_action(self):
         self.adb.failure = "after"
         result = await self.save(action_kind="script", action_target="script.movie")

@@ -265,6 +265,23 @@ class TVSources:
         states = await self.actions.ha.states()
         return next((s.get("state") == "on" for s in states if s.get("attributes", {}).get("id") == key), True)
 
+    async def _protect_pending_add(self, tv, store):
+        # A failed add can leave a live webhook and no committed source.
+        # Do not overwrite the only rollback journal on the next mutation.
+        path = self.path(tv, True)
+        if not path.exists():
+            return
+        journal = json.loads(path.read_text())
+        key = journal.get("automation_id")
+        if (not isinstance(key, str) or not re.fullmatch(r"beoremote_source_[a-f0-9]{20}", key)
+                or journal.get("before") is not None or not journal.get("after")):
+            return
+        if any(automation_id(tv, entry["id"]) == key for entry in store["entries"]):
+            return
+        current = await self.actions.ha.request("GET", "config/automation/config/" + key)
+        if current is not None:
+            raise ValueError("A previous source was not confirmed. Use Restore previous setup before making further changes.")
+
     async def save(self, adb, address, local, tv, revision, data):
         status = await self.status(adb, address, tv)
         if status.get("state") != "ready" or status.get("revision", "") != revision:
@@ -319,6 +336,7 @@ class TVSources:
             entries.append(entry)
         backup = await adb.helper_call(address, "backup")
         journal = {"helper": backup["config"], "store": store, "automation_id": key, "before": before, "after": after, "enabled": await self._enabled(key)}
+        await self._protect_pending_add(tv, store)
         private_write(self.path(tv, True), journal)
         if after != before and after is not None:
             await self._set_automation(key, after)
@@ -354,6 +372,7 @@ class TVSources:
         key = automation_id(tv, entry_id)
         before = await self.actions.ha.request("GET", "config/automation/config/" + key)
         remove_action = before is not None and digest(before) == old.get("action_hash")
+        await self._protect_pending_add(tv, store)
         private_write(self.path(tv, True), {"helper": backup["config"], "store": store, "automation_id": key, "before": before, "after": None if remove_action else before, "enabled": await self._enabled(key)})
         entries = [e for e in store["entries"] if e["id"] != entry_id]
         await self.apply(adb, address, tv, {**{key: backup["config"][key] for key in ("order",) if key in backup["config"]}, "entries": helper_entries(entries)}, revision)
@@ -408,6 +427,7 @@ class TVSources:
         config = {**backup["config"], "revision": secrets.token_hex(16),
                   "order": {**backup["config"].get("order", {}), source_list: ids}}
         previous = {**backup["config"], "order": {group: [row["id"] for row in status.get("catalog", []) if row.get("source_list") == group] for group in ("tv", "music")}}
+        await self._protect_pending_add(tv, store)
         private_write(self.path(tv, True), {"helper": previous, "store": store,
                                           "automation_id": None, "before": None, "after": None})
         try:
